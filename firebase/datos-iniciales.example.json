@@ -1,0 +1,13 @@
+{
+  "users": {
+    "UID_DEL_ADMIN": { "role": "admin" },
+    "UID_DEL_DEVICE": { "role": "device" }
+  },
+  "device": {
+    "config": {
+      "threshold": 30,
+      "mode": "auto",
+      "manualLed": "green"
+    }
+  }
+}

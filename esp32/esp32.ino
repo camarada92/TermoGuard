@@ -1,0 +1,104 @@
+// Monitor de temperatura IoT - ESP32 + DHT22 + LED verde/rojo + Firebase RTDB
+// Librerías (Gestor de librerías Arduino):
+//   - "Firebase Arduino Client Library for ESP8266 and ESP32" (Mobizt)
+//   - "DHT sensor library" (Adafruit) + "Adafruit Unified Sensor"
+#include <WiFi.h>
+#include <Firebase_ESP_Client.h>
+#include <addons/TokenHelper.h>
+#include <DHT.h>
+#include <time.h>
+#include "secrets.h"
+
+#define DHT_PIN 4
+#define DHT_TYPE DHT22
+#define LED_GREEN 26
+#define LED_RED 27
+
+DHT dht(DHT_PIN, DHT_TYPE);
+FirebaseData fbdo;
+FirebaseAuth auth;
+FirebaseConfig config;
+
+// Configuración que controla la app (se lee de /device/config)
+float threshold = 30.0;
+String mode = "auto";        // "auto" | "manual"
+String manualLed = "green";  // "green" | "red" (solo si mode == manual)
+
+unsigned long lastCycle = 0;
+unsigned long lastHistory = 0;
+const unsigned long CYCLE_MS = 3000;     // lectura + sincronización
+const unsigned long HISTORY_MS = 10000;  // guardado en historial
+
+void setLeds(const String &led) {
+  digitalWrite(LED_GREEN, led == "green" ? HIGH : LOW);
+  digitalWrite(LED_RED, led == "red" ? HIGH : LOW);
+}
+
+void readConfig() {
+  if (!Firebase.RTDB.getJSON(&fbdo, "/device/config")) return;
+  FirebaseJson &j = fbdo.jsonObject();
+  FirebaseJsonData d;
+  if (j.get(d, "threshold") && d.success) threshold = d.floatValue;
+  if (j.get(d, "mode") && d.success) mode = d.stringValue;
+  if (j.get(d, "manualLed") && d.success) manualLed = d.stringValue;
+}
+
+void setup() {
+  Serial.begin(115200);
+  pinMode(LED_GREEN, OUTPUT);
+  pinMode(LED_RED, OUTPUT);
+  dht.begin();
+
+  WiFi.begin(WIFI_SSID, WIFI_PASS);
+  Serial.print("Conectando a WiFi");
+  while (WiFi.status() != WL_CONNECTED) {
+    delay(500);
+    Serial.print(".");
+  }
+  Serial.println(" OK");
+
+  configTime(0, 0, "pool.ntp.org", "time.google.com");  // hora UTC para timestamps
+
+  config.api_key = API_KEY;
+  config.database_url = DATABASE_URL;
+  auth.user.email = DEVICE_EMAIL;      // usuario "device" dedicado
+  auth.user.password = DEVICE_PASS;
+  config.token_status_callback = tokenStatusCallback;
+  Firebase.begin(&config, &auth);
+  Firebase.reconnectWiFi(true);
+}
+
+void loop() {
+  if (millis() - lastCycle < CYCLE_MS) return;
+  lastCycle = millis();
+  if (!Firebase.ready()) return;
+
+  float t = dht.readTemperature();
+  if (isnan(t)) {
+    Serial.println("Error leyendo DHT22");
+    return;
+  }
+
+  readConfig();
+
+  String led;
+  if (mode == "manual") led = manualLed;
+  else led = (t >= threshold) ? "red" : "green";
+  setLeds(led);
+
+  FirebaseJson state;
+  state.set("temp", t);
+  state.set("led", led);
+  state.set("ts", (int)time(nullptr));
+  Firebase.RTDB.setJSON(&fbdo, "/device/state", &state);
+
+  if (millis() - lastHistory >= HISTORY_MS) {
+    lastHistory = millis();
+    FirebaseJson r;
+    r.set("temp", t);
+    r.set("ts", (int)time(nullptr));
+    Firebase.RTDB.pushJSON(&fbdo, "/readings", &r);
+  }
+
+  Serial.printf("T=%.1f umbral=%.1f modo=%s led=%s\n", t, threshold, mode.c_str(), led.c_str());
+}

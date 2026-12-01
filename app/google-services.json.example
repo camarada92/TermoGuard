@@ -1,0 +1,18 @@
+{
+  "_comentario": "Archivo de EJEMPLO. Descarga tu google-services.json real desde Firebase (Configuración del proyecto > General > Tus apps) y guárdalo como app/google-services.json. No lo subas al repositorio.",
+  "project_info": {
+    "project_number": "TU_NUMERO_DE_PROYECTO",
+    "firebase_url": "https://TU-PROYECTO-default-rtdb.firebaseio.com",
+    "project_id": "TU-PROYECTO",
+    "storage_bucket": "TU-PROYECTO.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "TU_APP_ID",
+        "android_client_info": { "package_name": "com.proyecto.termoguard" }
+      },
+      "api_key": [ { "current_key": "TU_API_KEY" } ]
+    }
+  ]
+}

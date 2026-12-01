@@ -1,0 +1,30 @@
+{
+  "rules": {
+    "users": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": false
+      }
+    },
+    "device": {
+      "state": {
+        ".read": "auth != null",
+        ".write": "auth != null && root.child('users').child(auth.uid).child('role').val() === 'device'"
+      },
+      "config": {
+        ".read": "auth != null",
+        ".write": "auth != null && root.child('users').child(auth.uid).child('role').val() === 'admin'",
+        "threshold": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 100" },
+        "mode": { ".validate": "newData.val() === 'auto' || newData.val() === 'manual'" },
+        "manualLed": { ".validate": "newData.val() === 'green' || newData.val() === 'red'" }
+      }
+    },
+    "readings": {
+      ".read": "auth != null",
+      ".indexOn": ["ts"],
+      "$id": {
+        ".write": "auth != null && root.child('users').child(auth.uid).child('role').val() === 'device'"
+      }
+    }
+  }
+}
