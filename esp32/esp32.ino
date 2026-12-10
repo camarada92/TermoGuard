@@ -1,4 +1,4 @@
-// Monitor de temperatura IoT - ESP32 + DHT22 + LED verde/rojo + Firebase RTDB
+// Monitor de temperatura IoT - ESP32 + DHT11 + LED verde/rojo + Firebase RTDB
 // Librerías (Gestor de librerías Arduino):
 //   - "Firebase Arduino Client Library for ESP8266 and ESP32" (Mobizt)
 //   - "DHT sensor library" (Adafruit) + "Adafruit Unified Sensor"
@@ -10,9 +10,9 @@
 #include "secrets.h"
 
 #define DHT_PIN 4
-#define DHT_TYPE DHT22
-#define LED_GREEN 26
-#define LED_RED 27
+#define DHT_TYPE DHT11
+#define LED_GREEN 18
+#define LED_RED 19
 
 DHT dht(DHT_PIN, DHT_TYPE);
 FirebaseData fbdo;
@@ -74,25 +74,24 @@ void loop() {
   if (!Firebase.ready()) return;
 
   float t = dht.readTemperature();
-  if (isnan(t)) {
-    Serial.println("Error leyendo DHT22");
-    return;
-  }
+  bool sensorOk = !isnan(t);
+  if (!sensorOk) Serial.println("Error leyendo DHT11");
 
   readConfig();
 
-  String led;
+  // El modo manual funciona aunque el sensor falle
+  static String led = "green";
   if (mode == "manual") led = manualLed;
-  else led = (t >= threshold) ? "red" : "green";
+  else if (sensorOk) led = (t >= threshold) ? "red" : "green";
   setLeds(led);
 
   FirebaseJson state;
-  state.set("temp", t);
+  if (sensorOk) state.set("temp", t);  // sin lectura válida se conserva la última temperatura
   state.set("led", led);
   state.set("ts", (int)time(nullptr));
-  Firebase.RTDB.setJSON(&fbdo, "/device/state", &state);
+  Firebase.RTDB.updateNode(&fbdo, "/device/state", &state);
 
-  if (millis() - lastHistory >= HISTORY_MS) {
+  if (sensorOk && millis() - lastHistory >= HISTORY_MS) {
     lastHistory = millis();
     FirebaseJson r;
     r.set("temp", t);

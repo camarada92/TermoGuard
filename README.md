@@ -20,9 +20,9 @@ firebase/     reglas de seguridad de la base de datos
 ## 1. Montaje del circuito
 | Componente | Pin ESP32 |
 |---|---|
-| DHT22 DATA | GPIO 4 (VCC a 3V3, GND a GND; si es sensor suelto, resistencia 10 kΩ entre DATA y VCC) |
-| LED verde (ánodo, con 220 Ω) | GPIO 26 |
-| LED rojo (ánodo, con 220 Ω) | GPIO 27 |
+| DHT11 DATA | GPIO 4 (VCC a 3V3, GND a GND; si es sensor suelto, resistencia 10 kΩ entre DATA y VCC) |
+| LED verde (ánodo, con 220 Ω) | GPIO 18 |
+| LED rojo (ánodo, con 220 Ω) | GPIO 19 |
 | Cátodos de ambos LEDs | GND |
 
 ## 2. Configurar Firebase
