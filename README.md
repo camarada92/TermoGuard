@@ -13,17 +13,26 @@ forzar el LED manualmente.
 ## Estructura
 ```
 esp32/        firmware Arduino (esp32.ino) + secrets.h.example
-android/      código Kotlin (MainActivity.kt, TempViewModel.kt) + dependencias
-firebase/     reglas de seguridad de la base de datos
+app/          app Android en Kotlin (MainActivity.kt, TempViewModel.kt)
+firebase/     reglas de seguridad y datos iniciales de ejemplo
 ```
 
 ## 1. Montaje del circuito
+Placa: ESP32 DevKit de 30 pines (en el IDE: **ESP32 Dev Module**).
+
 | Componente | Pin ESP32 |
 |---|---|
-| DHT11 DATA | GPIO 4 (VCC a 3V3, GND a GND; si es sensor suelto, resistencia 10 kΩ entre DATA y VCC) |
-| LED verde (ánodo, con 220 Ω) | GPIO 18 |
-| LED rojo (ánodo, con 220 Ω) | GPIO 19 |
+| DHT11 DATA (pin `S`) | GPIO 4 (D4) |
+| DHT11 VCC (pin central) | 3V3 |
+| DHT11 GND (pin `−`) | GND |
+| LED verde (ánodo, con 220 Ω) | GPIO 18 (D18) |
+| LED rojo (ánodo, con 220 Ω) | GPIO 19 (D19) |
 | Cátodos de ambos LEDs | GND |
+
+Notas de montaje:
+- El orden de los pines del DHT11 cambia según el módulo: guíate por las marcas impresas en la placa (`−`, `S`) y no por la posición. En el módulo de 3 pines, el del medio es VCC. Si es un sensor suelto de 4 patas, agrega una resistencia de 10 kΩ entre DATA y VCC.
+- Cada LED lleva su resistencia de 220 Ω en serie: pin → resistencia → pata larga del LED → pata corta a GND.
+- Los GND del sensor y de los LED se unen al GND de la placa.
 
 ## 2. Configurar Firebase
 1. Crea un proyecto en https://console.firebase.google.com
@@ -47,13 +56,25 @@ firebase/     reglas de seguridad de la base de datos
    `google-services.json` registrando una app Android con el package de tu proyecto.
 
 ## 3. ESP32
-1. Arduino IDE con soporte ESP32. Instala las librerías indicadas en `esp32.ino`.
+1. Arduino IDE con soporte ESP32 y la placa **ESP32 Dev Module**. Instala las librerías indicadas en `esp32.ino`:
+   Firebase Arduino Client Library for ESP8266 and ESP32 (Mobizt), DHT sensor library (Adafruit) y Adafruit Unified Sensor.
 2. Copia `secrets.h.example` a `secrets.h` (misma carpeta que el `.ino`) y complétalo.
-   Usa el hotspot de tu celular si el Wi-Fi de la institución tiene portal cautivo.
-3. Sube el sketch y abre el monitor serial (115200) para ver las lecturas.
+   La red Wi-Fi debe ser de 2,4 GHz. Usa el hotspot de tu celular si el Wi-Fi de la institución tiene portal cautivo.
+3. Sube el sketch y abre el monitor serial (115200). Debe mostrar `Conectando a WiFi... OK`, el token en estado `ready` y una línea cada 3 s, por ejemplo:
+   ```
+   T=27.1 umbral=16.0 modo=auto led=red
+   ```
+
+Funcionamiento del firmware (ciclo de 3 s):
+- Lee la temperatura del DHT11 y la configuración de `/device/config` (umbral, modo y LED manual).
+- **Modo auto:** LED rojo si la temperatura es mayor o igual al umbral; verde en caso contrario.
+- **Modo manual:** el LED sigue la orden de la app (`manualLed`). Funciona aunque el sensor falle.
+- Actualiza `/device/state` con la temperatura, el LED y la hora; cada 10 s guarda una lectura en `/readings`.
+- Si el sensor no entrega lectura, el monitor muestra `Error leyendo DHT11`: no se guarda temperatura ni historial, pero el modo manual sigue respondiendo.
 
 ## 4. App Android
-Sigue `android/gradle-dependencias.md`. Instala el APK en **dos celulares**:
+Abre la carpeta raíz del proyecto en Android Studio, coloca tu `google-services.json` en `app/` y genera el APK con
+**Build → Build APK(s)**. Instala el APK en **dos celulares**:
 inicia sesión como admin en uno y como usuario viewer en el otro.
 
 ## Seguridad aplicada (ISO/IEC 27400 – IoT)
